@@ -7,6 +7,8 @@ import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.HIGH;
 import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.LOW;
 import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.MEDIUM;
 import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.SEC1_API_KEY;
+import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.TEAM_ID;
+import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.TEAM_ID_ENV;
 import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.STATUS_ACTION;
 
 import java.net.MalformedURLException;
@@ -42,6 +44,8 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 
 	private static final String API_KEY_HEADER = "sec1-api-key";
 
+	private static final String TEAM_ID_HEADER = "sec1-team-id";
+
 	public static BuildProgressLogger publicProgressLogger;
 
 	public Sec1ScanBuildProcessAdapter(@NotNull final ArtifactsWatcher artifactsWatcher,
@@ -75,6 +79,11 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 		logMessage("==================== SEC1 SCAN CONFIG ====================");
 		logMessage("SCM Url                " + scmUrl);
 		logMessage("Threshold Enabled      " + applyThreshold);
+
+		String teamId = getTeamId(context);
+		if (StringUtils.isNotBlank(teamId)) {
+			logMessage("Team Id                " + teamId);
+		}
 
 		String critical = runnerParameters.get(CRITICAL);
 		String high = runnerParameters.get(HIGH);
@@ -115,6 +124,9 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_JSON);
 		headers.set(API_KEY_HEADER, sec1ApiKey);
+		if (StringUtils.isNotBlank(teamId)) {
+			headers.set(TEAM_ID_HEADER, teamId);
+		}
 
 		String scanUrl = API_ENDPOINT + API_CONTEXT + SCAN_API;
 
@@ -208,6 +220,15 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 				.get("teamcity.buildType.id");
 		String vcsRootUrl = context.getConfigParameters().get("vcsroot." + vcsRootId + ".url");
 		return vcsRootUrl;
+	}
+
+	/** The build step's team id, else the SEC1_TEAM_ID environment variable of the build. */
+	private String getTeamId(BuildRunnerContext context) {
+		String teamId = context.getRunnerParameters().get(TEAM_ID);
+		if (StringUtils.isBlank(teamId)) {
+			teamId = context.getBuildParameters().getEnvironmentVariables().get(TEAM_ID_ENV);
+		}
+		return StringUtils.trimToNull(teamId);
 	}
 
 	private String getCredentials(BuildRunnerContext context) {

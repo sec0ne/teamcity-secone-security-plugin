@@ -21,6 +21,11 @@
 				credentials ID which will be used to access the scm.</span></td>
 	</tr>
 	<tr>
+		<th><label>Sec1 Team ID:</label></th>
+		<td><props:displayValue name="${constants.teamId}"
+				className="longField" /></td>
+	</tr>
+	<tr>
 		<th><label>Apply Threshold:</label></th>
 		<td><props:displayValue name="${constants.applyThreshold}" /> <span
 			class="smallNote"> </span>
