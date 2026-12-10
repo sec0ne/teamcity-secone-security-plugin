@@ -9,9 +9,8 @@ Integrating the Sec1 Security plugin with TeamCity allows developers and teams t
 ## Integration Steps
 
 1. [Install the Sec1 Security Plugin](#1-install-the-sec1-security-plugin)
-2. [Configure an SCM Access Token](#2-configure-an-scm-access-token)
-3. [Configure Sec1 Security as a Build Step](#3-configure-sec1-security-as-a-build-step)
-4. [Configuration Parameters](#4-configuration-parameters)
+2. [Configure Sec1 Security as a Build Step](#2-configure-sec1-security-as-a-build-step)
+3. [Configuration Parameters](#3-configuration-parameters)
    
 ## 1. Install the Sec1 Security Plugin
 
@@ -29,55 +28,17 @@ Integrating the Sec1 Security plugin with TeamCity allows developers and teams t
 
 <b>Note</b>: Ensure that you have enabled the Sec1 Security plugin.
 
-## 2. Configure an SCM Access Token
-
-  As an Environment Variable
-  
-- Go to your "Project" > "Parameters"
-- Click "Add new parameter"
-- Select "Kind" as "Environment variable"
-- Set the environment variable name as "accessToken", which the Sec1 plugin uses to access your VCS root URL for scanning.
-- Click "Edit" beside "Sepc".
-- Select "Type" as "Password".
-
-<b>Note</b>: If you want to scan public url then don't pass accessToken and credentialsId.
-
-<blockquote>
-<details>
-<summary>📷 Show Preview</summary>
-
-![Envionment Variable](docs/sec1-env-variable-teamcity.png)
-
-</details>
-</blockquote>
-
-  As Configuraton Parameter
-  
-- Go to your "Project" > "Parameters".
-- Click "Add new parameter".
-- Select "Kind" as "Configuration parameter".
-- Give the configuration parameter a name (remember this name for use in the "Sec1 Build Step").
-- Click "Edit" beside "Sepc".
-- Select "Type" as "Password".
-
-<blockquote>
-<details>
-<summary>📷 Show Preview</summary>
-
-![Configuraton Parameter](docs/sec1-config-parameter-teamcity.png)
-
-</details>
-</blockquote>
-
-## 3. Configure Sec1 Security as a Build Step
+## 2. Configure Sec1 Security as a Build Step
 
 - Navigate to "Build Steps" screen in your project.
 - Click on "Add build step".
 - Search "Sec1 Security" in the search box and select the result.
 - Add "Sec1 API Key".
 
-  <b>Note</b> : To get `SEC1_API_KEY` navigate to [Scopy](https://scopy.sec1.io/) > "Login with GitHub" > "Settings"
-  In the "API key" section, click on "Generate API key" and copy it for use.
+  <b>Note</b> : 
+    * To get `SEC1_API_KEY` navigate to [Sec1 Portal](https://unified.sec1.io/) > "Login with GitHub" > "Settings"
+      In the "API key" section, click on "Generate API key" and copy it for use.
+    * To know how to configure build step. Refer [Configuring Build Steps](https://www.jetbrains.com/help/teamcity/configuring-build-steps.html)
 
 <blockquote>
 <details>
@@ -88,13 +49,11 @@ Integrating the Sec1 Security plugin with TeamCity allows developers and teams t
 </details>
 </blockquote>
 
-## 4. Configuration Parameters
+## 3. Configuration Parameters
 
 ### Configure the following parameters in the "Sec1 Settings" section:
 
   * `Sec1 API Key`: (<b>required</b>) The API key to be used to access Sec1 API.
-
-  * `GIT Credentials ID`: (<b>optional</b>) The ID which will be used to access the SCM. This is the configuration parameter ID set in "Parameters" > "Add new parameter."
 
   * `Sec1 Team ID`: (<b>optional</b>) Files the scan under this team instead of the API key owner's team. Use it when one API key of a parent-team member runs the builds of several sub-teams: each sub-team then sees only its own scans, and the parent team sees all of them. The key must belong to a member of the parent team or of that same sub-team. If the field is empty, the `SEC1_TEAM_ID` environment variable of the build is used. Copy the id from Settings > Team in the Sec1 portal.
 

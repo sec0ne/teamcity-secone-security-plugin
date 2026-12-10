@@ -15,12 +15,6 @@
 				className="longField" /></td>
 	</tr>
 	<tr>
-		<th><label>GIT Credentials ID:</label></th>
-		<td><props:displayValue name="${constants.credentialsId}"
-				className="longField" /> <span class="smallNote">The
-				credentials ID which will be used to access the scm.</span></td>
-	</tr>
-	<tr>
 		<th><label>Sec1 Team ID:</label></th>
 		<td><props:displayValue name="${constants.teamId}"
 				className="longField" /></td>

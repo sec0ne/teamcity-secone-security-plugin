@@ -18,6 +18,12 @@ public class Sec1SecurityConstants {
 
 	public static final String CREDENTIALS_ID = "credentialsId";
 
+	public static final String SCAN_DIRECTORY = "scanDirectory";
+
+	public String getScanDirectory() {
+		return SCAN_DIRECTORY;
+	}
+
 	/** Team to file the scan under: the key owner's own team or one of its sub-teams. */
 	public static final String TEAM_ID = "sec1TeamId";
 

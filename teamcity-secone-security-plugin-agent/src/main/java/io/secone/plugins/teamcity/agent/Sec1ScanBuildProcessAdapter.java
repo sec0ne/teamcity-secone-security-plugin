@@ -11,19 +11,33 @@ import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.TEAM_ID;
 import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.TEAM_ID_ENV;
 import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.STATUS_ACTION;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
+import java.io.IOException;
 import java.net.MalformedURLException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.jetbrains.annotations.NotNull;
+import org.json.JSONArray;
 import org.json.JSONObject;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.MultipartBodyBuilder;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestTemplate;
@@ -40,7 +54,9 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 
 	private static final String API_ENDPOINT = "https://api.sec1.io";
 
-	private static final String SCAN_API = "/scan";
+	private static final String SCAN_API = "/scan/file";
+
+	private static final String SUPPORTED_MANIFEST = "/supported-manifest";
 
 	private static final String API_KEY_HEADER = "sec1-api-key";
 
@@ -73,7 +89,17 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 
 		String sec1ApiKey = runnerParameters.get(SEC1_API_KEY);
 
-		String scmUrl = getGitUrl(context);
+		if (StringUtils.isBlank(sec1ApiKey)) {
+			throw new RunBuildException("Sec1 API key not configured. Please check your configuration.");
+		}
+
+		String workingDir = context.getConfigParameters().get("teamcity.build.workingDir");
+		String scmUrl = "";
+		if (StringUtils.isNotBlank(workingDir)) {
+			scmUrl = getGitUrl(workingDir);
+		}
+
+		// getGitUrl(context);
 		boolean applyThreshold = Boolean.parseBoolean(runnerParameters.get(APPLY_THRESHOLD));
 
 		logMessage("==================== SEC1 SCAN CONFIG ====================");
@@ -114,92 +140,99 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 		inputParamsMap.put("urlType", "github");
 		inputParamsMap.put("appName", appName);
 		inputParamsMap.put("source", "teamcity");
-
+		inputParamsMap.put("dirScan", true);
 		String accessTokenStr = getCredentials(context);
 
 		if (StringUtils.isNotBlank(accessTokenStr)) {
 			inputParamsMap.put("accessToken", accessTokenStr);
 		}
 
-		HttpHeaders headers = new HttpHeaders();
-		headers.setContentType(MediaType.APPLICATION_JSON);
-		headers.set(API_KEY_HEADER, sec1ApiKey);
-		if (StringUtils.isNotBlank(teamId)) {
-			headers.set(TEAM_ID_HEADER, teamId);
-		}
-
 		String scanUrl = API_ENDPOINT + API_CONTEXT + SCAN_API;
 
-		RestTemplate rest = new RestTemplate();
-		HttpEntity<String> request = new HttpEntity<String>(inputParamsMap.toString(), headers);
-		try {
-			ResponseEntity<String> responseEntity = rest.exchange(scanUrl, HttpMethod.POST, request, String.class);
+		String manifestUrl = API_ENDPOINT + API_CONTEXT + SUPPORTED_MANIFEST;
 
-			JSONObject responseJson = new JSONObject(responseEntity.getBody());
-			if (responseJson.has("cveCountDetails")) {
-				int criticalFinding = responseJson.optJSONObject("cveCountDetails") != null
-						? responseJson.getJSONObject("cveCountDetails").optInt("CRITICAL")
-						: 0;
-				int highFinding = responseJson.optJSONObject("cveCountDetails") != null
-						? responseJson.getJSONObject("cveCountDetails").optInt("HIGH")
-						: 0;
-				int mediumFinding = responseJson.optJSONObject("cveCountDetails") != null
-						? responseJson.getJSONObject("cveCountDetails").optInt("MEDIUM")
-						: 0;
-				int lowFinding = responseJson.optJSONObject("cveCountDetails") != null
-						? responseJson.getJSONObject("cveCountDetails").optInt("LOW")
-						: 0;
+		List<String> supportedManifestList = getSupportedManifest(manifestUrl, sec1ApiKey);
 
-				logMessage("==================== SEC1 SCAN RESULT ====================");
-				if (StringUtils.isBlank(responseJson.optString("errorMessage"))) {
-					logMessage("Vulnerabilities Found  " + "Critical " + criticalFinding + "," + " High " + highFinding
-							+ "," + " Medium " + mediumFinding + "," + " Low " + lowFinding);
-					logMessage("RAG Status             " + responseJson.optString("overallRagStatus"));
-					logMessage("Report Url             " + responseJson.optString("reportUrl"));
-
-					// logMessage("=====================================================");
-
-					if (applyThreshold) {
-						try {
-							if (criticalFinding != 0 && StringUtils.isNotBlank(critical)
-									&& NumberUtils.isDigits(critical)
-									&& criticalFinding >= Integer.parseInt(critical)) {
-								String message = "Critical Vulnerability Threshold breached.";
-								failBuildOnThresholdBreach(message);
-							}
-							if (highFinding != 0 && StringUtils.isNotBlank(high) && NumberUtils.isDigits(high)
-									&& highFinding >= Integer.parseInt(high)) {
-								String message = "High Vulnerability Threshold breached.";
-								failBuildOnThresholdBreach(message);
-							}
-							if (mediumFinding != 0 && StringUtils.isNotBlank(medium) && NumberUtils.isDigits(medium)
-									&& mediumFinding >= Integer.parseInt(medium)) {
-								String message = "Medium Vulnerability Threshold breached.";
-								failBuildOnThresholdBreach(message);
-							}
-							if (lowFinding != 0 && StringUtils.isNotBlank(low) && NumberUtils.isDigits(low)
-									&& lowFinding >= Integer.parseInt(low)) {
-								String message = "Low Vulnerability Threshold breached.";
-								failBuildOnThresholdBreach(message);
-							}
-						} catch (NumberFormatException ex) {
-							throw new RunBuildException(
-									"Check values configured for vulnerability threshold. Only numbers are allowed.");
-						}
-					}
-				} else {
-					logError("Error Details : " + responseJson.optString("errorMessage"));
-				}
+		if (!CollectionUtils.isEmpty(supportedManifestList)) {
+			List<File> scanFileList = findFilesInDirectory(workingDir, supportedManifestList);
+			// logMessage("Files to be scanned : " + scanFileList);
+			if (CollectionUtils.isEmpty(scanFileList)) {
+				throw new RunBuildException(
+						"No supported manifest found. Supported manifest list : " + supportedManifestList);
 			}
-		} catch (HttpClientErrorException ex) {
-			logError("Error Details : " + ex.getResponseBodyAsString());
-
-		} catch (HttpServerErrorException ex) {
 			try {
-				JSONObject responseJson = new JSONObject(ex.getResponseBodyAsString());
-				logError("Error Details : " + responseJson.optString("errorMessage"));
-			} catch (Exception e) {
-				throw new RunBuildException("Scan failed. Issue while getting result.");
+				ResponseEntity<String> responseEntity = scanFiles(scanUrl, scanFileList, inputParamsMap.toString(),
+						sec1ApiKey, teamId);
+				JSONObject responseJson = new JSONObject(responseEntity.getBody());
+				if (responseJson.has("cveCountDetails")) {
+					int criticalFinding = responseJson.optJSONObject("cveCountDetails") != null
+							? responseJson.getJSONObject("cveCountDetails").optInt("CRITICAL")
+							: 0;
+					int highFinding = responseJson.optJSONObject("cveCountDetails") != null
+							? responseJson.getJSONObject("cveCountDetails").optInt("HIGH")
+							: 0;
+					int mediumFinding = responseJson.optJSONObject("cveCountDetails") != null
+							? responseJson.getJSONObject("cveCountDetails").optInt("MEDIUM")
+							: 0;
+					int lowFinding = responseJson.optJSONObject("cveCountDetails") != null
+							? responseJson.getJSONObject("cveCountDetails").optInt("LOW")
+							: 0;
+
+					logMessage("==================== SEC1 SCAN RESULT ====================");
+					if (StringUtils.isBlank(responseJson.optString("errorMessage"))) {
+						logMessage("Vulnerabilities Found  " + "Critical " + criticalFinding + "," + " High "
+								+ highFinding + "," + " Medium " + mediumFinding + "," + " Low " + lowFinding);
+						logMessage("RAG Status             " + responseJson.optString("overallRagStatus"));
+						logMessage("Report Url             " + responseJson.optString("reportUrl"));
+
+						// logMessage("=====================================================");
+
+						if (applyThreshold) {
+							try {
+								if (criticalFinding != 0 && StringUtils.isNotBlank(critical)
+										&& NumberUtils.isDigits(critical)
+										&& criticalFinding >= Integer.parseInt(critical)) {
+									String message = "Critical Vulnerability Threshold breached.";
+									failBuildOnThresholdBreach(message);
+								}
+								if (highFinding != 0 && StringUtils.isNotBlank(high) && NumberUtils.isDigits(high)
+										&& highFinding >= Integer.parseInt(high)) {
+									String message = "High Vulnerability Threshold breached.";
+									failBuildOnThresholdBreach(message);
+								}
+								if (mediumFinding != 0 && StringUtils.isNotBlank(medium) && NumberUtils.isDigits(medium)
+										&& mediumFinding >= Integer.parseInt(medium)) {
+									String message = "Medium Vulnerability Threshold breached.";
+									failBuildOnThresholdBreach(message);
+								}
+								if (lowFinding != 0 && StringUtils.isNotBlank(low) && NumberUtils.isDigits(low)
+										&& lowFinding >= Integer.parseInt(low)) {
+									String message = "Low Vulnerability Threshold breached.";
+									failBuildOnThresholdBreach(message);
+								}
+							} catch (NumberFormatException ex) {
+								throw new RunBuildException(
+										"Check values configured for vulnerability threshold. Only numbers are allowed.");
+							}
+						}
+					} else {
+						logError("Error Details : " + responseJson.optString("errorMessage"));
+					}
+				}
+			} catch (HttpClientErrorException ex) {
+				logError("Error Details : " + ex.getResponseBodyAsString());
+				if (StringUtils.isNotBlank(teamId) && ex.getStatusCode().value() == 403) {
+					// Otherwise the build passes although nothing was scanned.
+					throw new RunBuildException("The scan was refused. Check the Sec1 Team ID " + teamId + ".");
+				}
+				logMessage("Check your API Key.");
+			} catch (HttpServerErrorException ex) {
+				try {
+					JSONObject responseJson = new JSONObject(ex.getResponseBodyAsString());
+					logError("Error Details : " + responseJson.optString("errorMessage"));
+				} catch (Exception e) {
+					throw new RunBuildException("Scan failed. Issue while getting result.");
+				}
 			}
 		}
 	}
@@ -213,13 +246,6 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 					+ String.valueOf(apiUrl.getPort()).length() + 1;
 		}
 		return StringUtils.substring(scmUrl, subUrlLocation);
-	}
-
-	private String getGitUrl(BuildRunnerContext context) {
-		String vcsRootId = context.getBuild().getSharedBuildParameters().getSystemProperties()
-				.get("teamcity.buildType.id");
-		String vcsRootUrl = context.getConfigParameters().get("vcsroot." + vcsRootId + ".url");
-		return vcsRootUrl;
 	}
 
 	/** The build step's team id, else the SEC1_TEAM_ID environment variable of the build. */
@@ -262,5 +288,127 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 
 	private void logError(String message) {
 		progressLogger.error(message);
+	}
+
+	private String getGitUrl(String repositoryPath) {
+		String gitConfigPath = repositoryPath + File.separator + ".git" + File.separator + "config";
+
+		try (BufferedReader reader = new BufferedReader(new FileReader(gitConfigPath))) {
+			String line;
+			boolean inRemoteSection = false;
+
+			while ((line = reader.readLine()) != null) {
+				if (line.trim().equals("[remote \"origin\"]")) {
+					inRemoteSection = true;
+				}
+				if (inRemoteSection && line.trim().startsWith("url")) {
+					String[] parts = line.split("=");
+					if (parts.length == 2) {
+						String rawUrl = parts[1].trim();
+						return removeCredentialsFromGitUrl(rawUrl);
+					}
+				}
+				if (inRemoteSection && line.trim().startsWith("[") && !line.trim().equals("[remote \"origin\"]")) {
+					break;
+				}
+			}
+		} catch (Exception e) {
+
+		}
+		return null;
+	}
+
+	private String removeCredentialsFromGitUrl(String rawUrl) {
+		try {
+			URI uri = new URI(rawUrl);
+			String userInfo = uri.getUserInfo();
+
+			if (userInfo != null) {
+				return rawUrl.replace(userInfo + "@", "");
+			}
+		} catch (URISyntaxException e) {
+			e.printStackTrace();
+		}
+
+		return rawUrl;
+	}
+
+	private List<File> findFilesInDirectory(String directoryPath, List<String> targetFileNames) {
+		List<File> matchingFiles = new ArrayList<>();
+
+		File directory = new File(directoryPath);
+		File[] files = directory.listFiles();
+
+		if (files != null) {
+			for (File file : files) {
+				if (file.isFile() && targetFileNames.contains(file.getName())) {
+					matchingFiles.add(file);
+				}
+			}
+		}
+		return matchingFiles;
+	}
+
+	private ResponseEntity<String> scanFiles(String apiUrl, List<File> fileList, String requestParameter,
+			String sec1ApiKey, String teamId) throws IOException {
+
+		HttpHeaders headers = new HttpHeaders();
+		headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+		headers.set(API_KEY_HEADER, sec1ApiKey);
+		if (StringUtils.isNotBlank(teamId)) {
+			headers.set(TEAM_ID_HEADER, teamId);
+		}
+
+		MultipartBodyBuilder multipartBodyBuilder = new MultipartBodyBuilder();
+		multipartBodyBuilder.part("request", requestParameter);
+
+		// List<ByteArrayResource> byteArrayResources = prep(fileList);
+		for (File file : fileList) {
+			Resource resource = new FileSystemResource(file);
+			multipartBodyBuilder.part("file", resource);
+		}
+		MultiValueMap<String, HttpEntity<?>> multipartBody = multipartBodyBuilder.build();
+
+		// Create the request entity
+		HttpEntity<MultiValueMap<String, HttpEntity<?>>> requestEntity = new HttpEntity<>(multipartBody, headers);
+
+		// Send the request
+		RestTemplate restTemplate = new RestTemplate();
+
+		return restTemplate.exchange(apiUrl, HttpMethod.POST, requestEntity, String.class);
+
+	}
+
+	private List<String> getSupportedManifest(String apiUrl, String apiKey) throws RunBuildException {
+		HttpHeaders headers = new HttpHeaders();
+		headers.set("sec1-api-key", apiKey);
+
+		HttpEntity<?> entity = new HttpEntity<>(headers);
+
+		RestTemplate restTemplate = new RestTemplate();
+
+		try {
+			ResponseEntity<String> manifestResponseEntity = restTemplate.exchange(apiUrl, HttpMethod.GET, entity,
+					String.class);
+			JSONObject responseJson = new JSONObject(manifestResponseEntity.getBody());
+			return parseJsonToDataList(responseJson);
+		} catch (HttpClientErrorException e) {
+			logError(e.getResponseBodyAsString());
+			throw new RunBuildException("Check your API Key. Failing the build.");
+		} catch (Exception ex) {
+			logError("" + ex);
+			throw new RunBuildException("Error while scanning the application. Failing the build.");
+		}
+	}
+
+	private List<String> parseJsonToDataList(JSONObject jsonObject) {
+		List<String> dataList = new ArrayList<>();
+		if (jsonObject.has("data")) {
+			JSONArray dataArray = jsonObject.getJSONArray("data");
+			for (int i = 0; i < dataArray.length(); i++) {
+				dataList.add(dataArray.getString(i));
+			}
+		}
+		return dataList;
 	}
 }

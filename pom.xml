@@ -91,10 +91,30 @@
 			</plugin>
 		</plugins>
 	</build>
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.jetbrains.teamcity</groupId>
+				<artifactId>agent-api</artifactId>
+				<version>${teamcity-version}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.jetbrains.teamcity</groupId>
+				<artifactId>server-api</artifactId>
+				<version>${teamcity-version}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.jetbrains.teamcity.internal</groupId>
+				<artifactId>server</artifactId>
+				<version>${teamcity-version}</version>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
 	<modules>
-		<module>teamcity-secone-security-plugin-server</module>
-		<module>teamcity-secone-security-plugin-agent</module>
 		<module>teamcity-secone-security-plugin-common</module>
+		<module>teamcity-secone-security-plugin-agent</module>
+		<module>teamcity-secone-security-plugin-server</module>
 		<module>build</module>
 	</modules>
 </project>
