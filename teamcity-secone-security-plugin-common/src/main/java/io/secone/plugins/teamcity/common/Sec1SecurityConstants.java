@@ -18,6 +18,12 @@ public class Sec1SecurityConstants {
 
 	public static final String CREDENTIALS_ID = "credentialsId";
 
+	public static final String SCAN_DIRECTORY = "scanDirectory";
+
+	public String getScanDirectory() {
+		return SCAN_DIRECTORY;
+	}
+
 	public String getRunnerType() {
 		return RUNNER_TYPE;
 	}

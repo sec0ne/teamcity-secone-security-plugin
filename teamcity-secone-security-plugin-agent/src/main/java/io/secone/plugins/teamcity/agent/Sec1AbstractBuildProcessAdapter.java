@@ -12,7 +12,6 @@ import jetbrains.buildServer.agent.BuildProcessAdapter;
 import jetbrains.buildServer.agent.BuildProgressLogger;
 import jetbrains.buildServer.agent.BuildRunnerContext;
 import jetbrains.buildServer.agent.artifacts.ArtifactsWatcher;
-import jetbrains.buildServer.log.Loggers;
 
 public abstract class Sec1AbstractBuildProcessAdapter extends BuildProcessAdapter {
 
@@ -83,7 +82,7 @@ public abstract class Sec1AbstractBuildProcessAdapter extends BuildProcessAdapte
 			runProcess();
 		} catch (RunBuildException e) {
 			progressLogger.buildFailureDescription(e.getMessage());
-			Loggers.AGENT.error(e);
+			//Loggers.AGENT.error(e);
 			isFailed = true;
 		} finally {
 			isFinished = true;

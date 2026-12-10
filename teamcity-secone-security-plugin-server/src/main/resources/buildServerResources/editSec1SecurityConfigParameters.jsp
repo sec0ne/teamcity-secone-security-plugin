@@ -17,12 +17,6 @@
 			id="error_${constants.sec1ApiKey}"></span></td>
 	</tr>
 	<tr>
-		<th><label>GIT Credentials ID:</label></th>
-		<td><props:textProperty name="${constants.credentialsId}"
-				className="longField" /> <span class="smallNote">The
-				credentials ID which will be used to access the scm.</span></td>
-	</tr>
-	<tr>
 		<th><label>Apply Threshold:</label></th>
 		<td><props:checkboxProperty name="${constants.applyThreshold}" />
 			<span class="smallNote"> </span>

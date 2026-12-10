@@ -19,7 +19,6 @@
 			<groupId>io.secone.plugins</groupId>
 			<artifactId>teamcity-secone-security-plugin-common</artifactId>
 			<version>1.0.0</version>
-			<scope>compile</scope>
 		</dependency>
 
 		<dependency>
@@ -36,14 +35,7 @@
 			<type>war</type>
 			<scope>provided</scope>
 		</dependency>
-
-		<dependency>
-			<groupId>org.jetbrains.teamcity</groupId>
-			<artifactId>tests-support</artifactId>
-			<version>${teamcity-version}</version>
-			<scope>test</scope>
-		</dependency>
-
+		
 	</dependencies>
 
 	<build>

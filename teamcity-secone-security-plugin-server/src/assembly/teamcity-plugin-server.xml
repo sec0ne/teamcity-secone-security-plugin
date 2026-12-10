@@ -5,8 +5,11 @@
 	<info>
 		<name>secone-security</name>
 		<display-name>Sec1 Security</display-name>
-		<version>1.0.0</version>
-		<description>Sec1 Security plugin help developers/teams to scan their SCM for open source vulnerabilities against Sec1 Security DB</description>
+		<version>1.0.1</version>
+		<description>Integrating the Sec1 Security plugin with TeamCity allows
+			developers and teams to enhance the security of their software
+			projects by scanning Source Code Management (SCM) repositories for
+			open-source vulnerabilities against the Sec1 Security Database.</description>
 		<vendor>
 			<name>Secone Software Pvt. Ltd.</name>
 			<url>https://sec1.io</url>
