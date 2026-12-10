@@ -17,6 +17,14 @@
 			id="error_${constants.sec1ApiKey}"></span></td>
 	</tr>
 	<tr>
+		<th><label>Sec1 Team ID:</label></th>
+		<td><props:textProperty name="${constants.teamId}"
+				className="longField" /> <span class="smallNote">Optional.
+				Files the scan under this team: the API key owner's own team or one
+				of its sub-teams. Empty uses the SEC1_TEAM_ID environment variable
+				of the build, else the API key owner's team.</span></td>
+	</tr>
+	<tr>
 		<th><label>Apply Threshold:</label></th>
 		<td><props:checkboxProperty name="${constants.applyThreshold}" />
 			<span class="smallNote"> </span>

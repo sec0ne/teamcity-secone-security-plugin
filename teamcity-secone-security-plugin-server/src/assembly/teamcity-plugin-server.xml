@@ -5,7 +5,7 @@
 	<info>
 		<name>secone-security</name>
 		<display-name>Sec1 Security</display-name>
-		<version>1.0.1</version>
+		<version>1.0.2</version>
 		<description>Integrating the Sec1 Security plugin with TeamCity allows
 			developers and teams to enhance the security of their software
 			projects by scanning Source Code Management (SCM) repositories for

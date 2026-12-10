@@ -24,6 +24,12 @@ public class Sec1SecurityConstants {
 		return SCAN_DIRECTORY;
 	}
 
+	/** Team to file the scan under: the key owner's own team or one of its sub-teams. */
+	public static final String TEAM_ID = "sec1TeamId";
+
+	/** Build environment variable used when the build step has no team id. */
+	public static final String TEAM_ID_ENV = "SEC1_TEAM_ID";
+
 	public String getRunnerType() {
 		return RUNNER_TYPE;
 	}
@@ -66,5 +72,9 @@ public class Sec1SecurityConstants {
 
 	public String getCredentialsId() {
 		return CREDENTIALS_ID;
+	}
+
+	public String getTeamId() {
+		return TEAM_ID;
 	}
 }

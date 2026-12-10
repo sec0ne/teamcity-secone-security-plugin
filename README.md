@@ -55,6 +55,8 @@ Integrating the Sec1 Security plugin with TeamCity allows developers and teams t
 
   * `Sec1 API Key`: (<b>required</b>) The API key to be used to access Sec1 API.
 
+  * `Sec1 Team ID`: (<b>optional</b>) Files the scan under this team instead of the API key owner's team. Use it when one API key of a parent-team member runs the builds of several sub-teams: each sub-team then sees only its own scans, and the parent team sees all of them. The key must belong to a member of the parent team or of that same sub-team. If the field is empty, the `SEC1_TEAM_ID` environment variable of the build is used. Copy the id from Settings > Team in the Sec1 portal.
+
   * `Apply Threshold` (<b>optional</b>) If selected, define your vulnerability threshold levels by "Severity". Default values for Critical and High are 0 and 10 respectively <br /> 
     
     * If you set the critical vulnerability threshold to 10, your build will fail if more than 10 critical vulnerabilities are found in the scan.

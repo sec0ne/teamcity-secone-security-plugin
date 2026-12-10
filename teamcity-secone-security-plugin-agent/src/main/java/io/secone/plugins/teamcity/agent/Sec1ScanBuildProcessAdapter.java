@@ -7,6 +7,8 @@ import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.HIGH;
 import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.LOW;
 import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.MEDIUM;
 import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.SEC1_API_KEY;
+import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.TEAM_ID;
+import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.TEAM_ID_ENV;
 import static io.secone.plugins.teamcity.common.Sec1SecurityConstants.STATUS_ACTION;
 
 import java.io.BufferedReader;
@@ -58,6 +60,8 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 
 	private static final String API_KEY_HEADER = "sec1-api-key";
 
+	private static final String TEAM_ID_HEADER = "sec1-team-id";
+
 	public static BuildProgressLogger publicProgressLogger;
 
 	public Sec1ScanBuildProcessAdapter(@NotNull final ArtifactsWatcher artifactsWatcher,
@@ -102,6 +106,11 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 		logMessage("SCM Url                " + scmUrl);
 		logMessage("Threshold Enabled      " + applyThreshold);
 
+		String teamId = getTeamId(context);
+		if (StringUtils.isNotBlank(teamId)) {
+			logMessage("Team Id                " + teamId);
+		}
+
 		String critical = runnerParameters.get(CRITICAL);
 		String high = runnerParameters.get(HIGH);
 		String medium = runnerParameters.get(MEDIUM);
@@ -138,10 +147,6 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 			inputParamsMap.put("accessToken", accessTokenStr);
 		}
 
-		HttpHeaders headers = new HttpHeaders();
-		headers.setContentType(MediaType.APPLICATION_JSON);
-		headers.set(API_KEY_HEADER, sec1ApiKey);
-
 		String scanUrl = API_ENDPOINT + API_CONTEXT + SCAN_API;
 
 		String manifestUrl = API_ENDPOINT + API_CONTEXT + SUPPORTED_MANIFEST;
@@ -157,7 +162,7 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 			}
 			try {
 				ResponseEntity<String> responseEntity = scanFiles(scanUrl, scanFileList, inputParamsMap.toString(),
-						sec1ApiKey);
+						sec1ApiKey, teamId);
 				JSONObject responseJson = new JSONObject(responseEntity.getBody());
 				if (responseJson.has("cveCountDetails")) {
 					int criticalFinding = responseJson.optJSONObject("cveCountDetails") != null
@@ -216,6 +221,10 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 				}
 			} catch (HttpClientErrorException ex) {
 				logError("Error Details : " + ex.getResponseBodyAsString());
+				if (StringUtils.isNotBlank(teamId) && ex.getStatusCode().value() == 403) {
+					// Otherwise the build passes although nothing was scanned.
+					throw new RunBuildException("The scan was refused. Check the Sec1 Team ID " + teamId + ".");
+				}
 				logMessage("Check your API Key.");
 			} catch (HttpServerErrorException ex) {
 				try {
@@ -237,6 +246,15 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 					+ String.valueOf(apiUrl.getPort()).length() + 1;
 		}
 		return StringUtils.substring(scmUrl, subUrlLocation);
+	}
+
+	/** The build step's team id, else the SEC1_TEAM_ID environment variable of the build. */
+	private String getTeamId(BuildRunnerContext context) {
+		String teamId = context.getRunnerParameters().get(TEAM_ID);
+		if (StringUtils.isBlank(teamId)) {
+			teamId = context.getBuildParameters().getEnvironmentVariables().get(TEAM_ID_ENV);
+		}
+		return StringUtils.trimToNull(teamId);
 	}
 
 	private String getCredentials(BuildRunnerContext context) {
@@ -332,11 +350,14 @@ public class Sec1ScanBuildProcessAdapter extends Sec1AbstractBuildProcessAdapter
 	}
 
 	private ResponseEntity<String> scanFiles(String apiUrl, List<File> fileList, String requestParameter,
-			String sec1ApiKey) throws IOException {
+			String sec1ApiKey, String teamId) throws IOException {
 
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.MULTIPART_FORM_DATA);
 		headers.set(API_KEY_HEADER, sec1ApiKey);
+		if (StringUtils.isNotBlank(teamId)) {
+			headers.set(TEAM_ID_HEADER, teamId);
+		}
 
 		MultipartBodyBuilder multipartBodyBuilder = new MultipartBodyBuilder();
 		multipartBodyBuilder.part("request", requestParameter);
